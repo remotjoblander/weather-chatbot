@@ -1,0 +1,113 @@
+"""
+Simple AI Weather Chatbot — DeepSeek Version
+----------------------------------------------
+Same logic as the OpenAI version — DeepSeek's API is
+OpenAI-compatible, so we just point the client at DeepSeek's
+servers and use a DeepSeek model name. Everything else is identical.
+
+Run with: python weather_chatbot_deepseek.py
+"""
+
+import json
+from openai import OpenAI
+
+# STEP 0: Connect to DeepSeek (instead of OpenAI)
+# Get your API key from platform.deepseek.com
+client = OpenAI(
+    api_key="sk-cfc0979409c344f4a4fe4440e6fa7d09",
+    base_url="https://api.deepseek.com",  # <-- this is the only real change
+)
+
+MODEL = "deepseek-v4-flash"  # DeepSeek's fast/cheap model (current model ID)
+
+
+# STEP 1: The "menu" — tell the AI this tool exists.
+tools = [
+    {
+        "type": "function",
+        "function": {
+            "name": "get_weather",
+            "description": "Get the current weather for a city",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "city": {
+                        "type": "string",
+                        "description": "the city name, e.g. Tokyo",
+                    },
+                },
+                "required": ["city"],
+            },
+        },
+    }
+]
+
+
+# STEP 2: The REAL function that actually does the work (faked for learning).
+def get_weather(city):
+    fake_weather_data = {
+        "tokyo": "22°C and sunny",
+        "london": "15°C and rainy",
+        "new york": "18°C and cloudy",
+        "paris": "19°C and partly cloudy",
+    }
+    return fake_weather_data.get(city.lower(), "sorry, no weather data for that city")
+
+
+# STEP 3: The main loop — same shape as before.
+def chat_with_ai(user_message, conversation_history):
+    conversation_history.append({"role": "user", "content": user_message})
+
+    response = client.chat.completions.create(
+        model=MODEL,
+        messages=conversation_history,
+        tools=tools,
+    )
+
+    response_message = response.choices[0].message
+    conversation_history.append(response_message.model_dump())
+
+    tool_calls = response_message.tool_calls
+
+    if tool_calls:
+        for tool_call in tool_calls:
+            if tool_call.function.name == "get_weather":
+                args = json.loads(tool_call.function.arguments)
+                city = args["city"]
+
+                weather_result = get_weather(city)
+
+                conversation_history.append({
+                    "role": "tool",
+                    "tool_call_id": tool_call.id,
+                    "content": weather_result,
+                })
+
+        second_response = client.chat.completions.create(
+            model=MODEL,
+            messages=conversation_history,
+        )
+        final_reply = second_response.choices[0].message.content
+        conversation_history.append({"role": "assistant", "content": final_reply})
+        return final_reply
+
+    else:
+        return response_message.content
+
+
+# STEP 4: Chat loop in the terminal
+if __name__ == "__main__":
+    print("Weather Chatbot - DeepSeek (type 'quit' to exit)")
+    print("Try: 'What's the weather in Tokyo?'\n")
+
+    conversation = [
+        {"role": "system", "content": "You are a helpful weather assistant."}
+    ]
+
+    while True:
+        user_input = input("You: ")
+        if user_input.lower() == "quit":
+            break
+
+        reply = chat_with_ai(user_input, conversation)
+        print(f"AI: {reply}\n")
