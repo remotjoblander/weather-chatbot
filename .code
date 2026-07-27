@@ -14,7 +14,7 @@ from openai import OpenAI
 # STEP 0: Connect to DeepSeek (instead of OpenAI)
 # Get your API key from platform.deepseek.com
 client = OpenAI(
-    api_key="sk-cfc0979409c344f4a4fe4440e6fa7d09",
+    api_key="YOUR API KEY HERE",
     base_url="https://api.deepseek.com",  # <-- this is the only real change
 )
 
